@@ -1,0 +1,9 @@
+[00:00] Maya Chen: Welcome to the Q3 product kickoff. Our goal is to make onboarding faster for new workspace admins.
+[00:24] Daniel Park: The median time to invite a teammate is currently 14 minutes. Most delays happen around choosing permissions.
+[01:05] Maya Chen: We decided to ship the guided onboarding checklist first and defer the template gallery to a later release.
+[01:46] Priya Shah: We agreed to pilot the checklist with five customer teams before the wider rollout.
+[02:18] Daniel Park: I’ll implement checklist analytics by Friday, June 12, and share a link to the dashboard.
+[03:02] Priya Shah: I’ll recruit five pilot teams by Monday, June 15. I’ll ask customer success for nominations today.
+[03:41] Maya Chen: I’ll write the pilot success criteria by Wednesday, June 17. The main metric is time to first teammate invite.
+[04:20] Daniel Park: The main rollout risk is that enterprise admins may need custom permissions. We’ll track permission-related support tickets during the pilot.
+[05:12] Maya Chen: We’ll review pilot feedback on June 24 and decide whether to expand the rollout.

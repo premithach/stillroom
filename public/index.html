@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Ask questions about your meetings and trace answers back to the transcript."><title>Stillroom · Meeting intelligence</title><link rel="stylesheet" href="/styles.css"><script src="/app.js" type="module"></script></head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <a class="brand" href="/" aria-label="Stillroom home"><span class="logomark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>Stillroom<small>MEETING INTELLIGENCE</small></span></a>
+  <button class="upload" id="open-upload"><span aria-hidden="true">＋</span> Upload transcript</button>
+  <div class="section-label">MEETING LIBRARY</div>
+  <nav id="library" aria-label="Meeting library"></nav>
+  <footer><span class="online-dot"></span><div>Local workspace<small>Transcripts stay on this device</small></div></footer>
+</aside>
+<main>
+  <header class="top"><div class="crumb">Meetings <span aria-hidden="true">/</span> <strong id="breadcrumb">Q3 Product Kickoff</strong></div><button id="toggle-transcript" aria-expanded="true" aria-controls="transcript-panel">▤ &nbsp; Transcript</button></header>
+  <div class="workspace" id="workspace">
+    <section class="chat" aria-label="Meeting chat">
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="welcome" id="welcome">
+          <div class="visual" aria-hidden="true"><div class="orbit first"></div><div class="orbit second"></div><div class="orbit third"></div><span class="spark one">✦</span><span class="spark two">✦</span><span class="spark three">·</span><span class="logomark hero-mark"><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div class="eyebrow">THE MEETING WORKSPACE</div>
+          <h1>Ask your meeting.</h1>
+          <p>Find decisions, follow-ups, and the details you missed.<br>Every answer leads back to the transcript.</p>
+          <div class="suggestions" aria-label="Suggested questions">
+            <button data-question="What decisions were made?"><span class="question-icon">◇</span><span><strong>Key decisions</strong><small>What did we agree on?</small></span><span class="arrow">↗</span></button>
+            <button data-question="What are the action items?"><span class="question-icon">✓</span><span><strong>Action items</strong><small>Who is doing what?</small></span><span class="arrow">↗</span></button>
+            <button data-question="What are the risks?"><span class="question-icon">△</span><span><strong>Risks and blockers</strong><small>What might get in the way?</small></span><span class="arrow">↗</span></button>
+          </div>
+        </div>
+        <div id="messages" role="log" aria-label="Conversation"></div>
+      </div>
+      <div class="composer-wrap"><form id="composer"><label class="sr-only" for="question">Ask about this meeting</label><input id="question" placeholder="Ask anything about this meeting…" maxlength="500" required disabled><button id="send" aria-label="Send question" disabled>↑</button></form><small>Answers are grounded in the selected transcript.</small><div id="status" role="status"></div></div>
+    </section>
+    <aside class="transcript" id="transcript-panel" aria-label="Transcript">
+      <header><div class="eyebrow">SOURCE MATERIAL</div><h2>Transcript</h2><p id="transcript-meta"></p><button id="download-transcript" type="button" disabled>Download .txt</button></header>
+      <div id="turns"></div>
+    </aside>
+  </div>
+</main>
+</div>
+<dialog id="upload-dialog"><form id="upload-form">
+  <div class="eyebrow">MEETING LIBRARY</div><h2>Upload a transcript</h2>
+  <p>Upload or paste a timestamped transcript, or transcribe a WAV recording.</p>
+  <code>[01:23] Maya: We agreed to start Friday.</code>
+  <label for="title">Meeting title</label><input id="title" maxlength="100" placeholder="Defaults to the filename">
+  <label for="transcript-file">Transcript file</label><input id="transcript-file" type="file" accept=".txt,text/plain">
+  <details id="audio-options"><summary>Transcribe audio</summary>
+    <p id="audio-help">Use a 16-bit PCM WAV. Review the text and replace generic speaker labels before saving.</p>
+    <label for="audio-file">WAV recording</label><input id="audio-file" type="file" accept=".wav,audio/wav,audio/x-wav" disabled>
+    <button type="button" id="transcribe" disabled>Transcribe recording</button>
+    <p id="audio-status" role="status"></p>
+  </details>
+  <label for="transcript-text">Transcript text</label><textarea id="transcript-text" rows="5" placeholder="[01:23] Maya: We agreed to start Friday."></textarea>
+  <p id="upload-error" role="alert"></p>
+  <div class="dialog-actions"><button type="button" id="close-upload">Cancel</button><button class="upload" id="submit-upload">Add meeting</button></div>
+</form></dialog>
+</body></html>
