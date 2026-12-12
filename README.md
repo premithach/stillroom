@@ -1,110 +1,142 @@
 # Stillroom
 
-Stillroom is a local meeting intelligence workspace. Upload a timestamped transcript, ask about decisions, commitments, risks, or meeting details, and click an answer’s timestamp to inspect the original speaker turn.
+Stillroom is a local meeting intelligence app. Upload or paste a timestamped transcript, ask what was discussed or decided, and open a citation to inspect the exact speaker turn. Stillroom uses extractive question answering, and the core app runs without API keys or external services.
+
+## Key features
+
+- Import UTF-8 text transcripts, edit them before saving, and reopen saved meetings from the local library.
+- Ask about discussions, decisions, commitments, or risks. Answers quote ranked transcript passages and link to their timestamps.
+- Download a saved transcript as a reusable text file.
+- Optionally transcribe WAV recordings on the server with Whisper and correct the resulting text and speaker labels before saving.
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | Plain HTML, CSS, and JavaScript |
+| API | Node.js 24+ and the built-in HTTP module |
+| Persistence | SQLite via `node:sqlite` |
+| Retrieval | In-process lexical ranking and category rules |
+| Optional speech-to-text | whisper.cpp CLI with a local model |
+| Tests and packaging | Node test runner and Docker |
 
 ## Quick start
 
-Use Node.js 24 or later. The app uses Node’s bundled SQLite and has zero npm dependencies.
+From the repository root, run the following with Node.js 24 or newer. The app has zero npm dependencies.
 
 ```sh
 npm start
-npm test
 ```
 
-Open http://127.0.0.1:3000. Start with the included Q3 Product Kickoff, or upload `demo.txt` to try ingestion. PowerShell users can set `$env:PORT='3187'` before starting if port 3000 is occupied.
-
-Use a UTF-8 `.txt` file under 200 KB, with one speaker turn per line.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000) and select **Q3 Product Kickoff**. For your own meeting, choose **Upload transcript** and paste text or select a UTF-8 `.txt` file up to 200 KB. Use one speaker turn per line.
 
 ```text
 [00:12] Maya: We agreed to pilot the checklist.
-[00:40] Priya: I’ll recruit five pilot teams by Monday.
+[00:40] Priya: I'll recruit five pilot teams by Monday.
 ```
 
-For Docker:
+Try these questions with the included meeting:
+
+- What decisions were made?
+- What are the action items?
+- What are the risks?
+- What is the median time to invite a teammate?
+
+SQLite stores meetings under `data/` by default. Set `DATA_DIR` to use another directory or `PORT` to change the default port. Chat history is held in browser memory and clears on reload.
+
+### Docker
 
 ```sh
 docker build -t stillroom .
 docker run --rm -p 127.0.0.1:3000:3000 -v stillroom-data:/app/data stillroom
 ```
 
-The container runs as an unprivileged user and checks SQLite readiness through `GET /api/health`. The named volume retains the SQLite database across container replacement. Conversations are scoped to the selected meeting and kept in browser memory until reload.
+The container runs as an unprivileged user and checks database readiness. The volume preserves transcripts across container replacement. The supplied image supports text workflows. Audio in a container requires adding a compatible Whisper binary and mounting a model.
 
-## Audio transcription
+### Optional audio setup
 
-Install the CPU build of [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) and download the [English tiny model](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-tiny.en.bin). Keep the executable alongside its shipped libraries. Set these values before starting the app. Example in PowerShell:
+Install the CPU build of [whisper.cpp](https://github.com/ggml-org/whisper.cpp/releases) and download [the English tiny model](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-tiny.en.bin). Keep the executable with its accompanying libraries and point the app to your local paths. For example, in PowerShell:
 
-~~~powershell
+```powershell
 $env:WHISPER_BIN = 'C:\tools\whisper\whisper-cli.exe'
 $env:WHISPER_MODEL = 'C:\tools\whisper\ggml-tiny.en.bin'
 npm start
-~~~
+```
 
-Use **Upload transcript → Transcribe audio** and choose a 16-bit PCM WAV up to 32 MB. A mono 16 kHz recording is a good default. If needed, convert another format with FFmpeg:
-
-~~~sh
-ffmpeg -i recording.mp3 -ar 16000 -ac 1 -c:a pcm_s16le recording.wav
-~~~
-
-Whisper runs on the server machine and produces timestamped subtitle segments. Stillroom turns these into editable text with a generic speaker label. Review the transcription and add actual speaker names before saving. Automatic speaker identification and live microphone capture are outside the current implementation. For another language, use a multilingual Whisper model and set WHISPER_LANGUAGE to its language code.
-
-Audio is held in a temporary directory during the job and removed afterward. One job can run at a time, with a four-minute inference timeout. The standard Docker image supports text ingestion. For audio in Docker, add a Linux Whisper build and provide a model mount and the same environment variables.
-
-You can also paste or edit transcripts before saving. **Download .txt** in the transcript panel exports text in the same format for reuse.
+Choose **Upload transcript → Transcribe audio** and select a 16-bit PCM WAV up to 32 MB. The generated text uses a generic speaker label. Review the text and add speaker names before saving. For other languages, use a multilingual model and set `WHISPER_LANGUAGE` to the language code.
 
 ## Architecture
 
 ```text
-Browser  <-->  Node HTTP/JSON API  <-->  SQLite
-                      |
-           Transcript parser + retrieval
-                      |
-           Ranked verbatim speaker turns
+Browser  <-->  Node HTTP API  <-->  SQLite meeting store
+                     |
+                     +--> Parse turns and rank excerpts
+                     |
+                     +--> Optional Whisper CLI --> Editable transcript
 ```
 
-`public/` contains the frontend. `server.mjs` owns HTTP, request validation and logging. `meeting-store.mjs` owns SQLite and its statements. `engine.mjs` parses and ranks turns independently of HTTP. `transcription.mjs` runs the optional Whisper subprocess. The upload endpoint stores normalized turns in one SQLite insert. The question endpoint retrieves turns from the requested meeting only.
+| Module | Responsibility |
+| --- | --- |
+| `public/` | Meeting library, transcript editor, chat, and citation navigation |
+| `server.mjs` | HTTP routing, validation, health checks, and request logging |
+| `meeting-store.mjs` | SQLite schema, prepared statements, and meeting persistence |
+| `engine.mjs` | Transcript parsing and question-to-turn ranking |
+| `transcription.mjs` | Whisper subprocess, temporary files, and subtitle conversion |
 
-## Tests and service checks
-
-Run `npm test` with Node.js 24+. The unit tests cover parsing, ranking, unsupported questions and subtitle conversion. The integration test starts the actual HTTP server on an ephemeral port, uses a temporary SQLite database, and verifies ingest, citations, exact export, persistence after restart, and expected error responses. It also checks that logs include request IDs and retrieval counts while keeping transcript and question text private. The standard suite runs without an installed Whisper model.
-
-`GET /api/health` returns HTTP 200 when SQLite can answer a database query, or 503 when that check fails. `GET /api/features` indicates whether audio transcription has been configured. Its flag checks configuration presence. An actual audio request verifies that the binary and model can run.
-
-Logs are JSON lines on stdout and stderr. Match the client’s `X-Request-Id` response header to `requestId` in the logs. Use `status` and `durationMs` for error rates and latency, and `sourceCount: 0` on `ask` events to track questions without supporting passages. The app logs fixed operation names and leaves meeting IDs, questions and transcripts out of these records.
+Ingestion parses the transcript and stores its turns in one SQLite insert. Each question loads the selected meeting and returns verbatim passages. Opening a citation focuses its original turn in the transcript panel.
 
 ## Retrieval and technical decisions
 
-- **Chunking.** Each speaker turn is a chunk with a stable ordinal, timestamp and speaker. This gives precise citations and preserves attribution. Cross-turn references and unusually long turns can be difficult to interpret.
-- **Retrieval.** Normalize terms, discard common question words, and rank matching turns by inverse document frequency within the meeting. Broad category questions use explicit phrases associated with commitments, decisions or risks. The demo prompts exercise each category. Results are deterministic and capped at five excerpts, or six for a general overview. Lexical recall suffers with paraphrases and category patterns miss implicit commitments.
-- **Model, embeddings and vector storage.** This draft uses extractive QA, one of the assignment’s similar retrieval mechanisms. It uses SQLite and direct Node functions, without an LLM, embedding model, vector database or orchestration framework. Considered SQLite FTS for indexed lexical search, embeddings with pgvector for semantic recall, and a hosted LLM for synthesis. Those add value when transcripts are longer or questions need multi-turn reasoning. Verbatim evidence keeps the first version inspectable, cheap to run and easy to reproduce.
-- **Prompt and context.** The model-free system has no prompt to inject instructions into. Each question is evaluated independently against its selected transcript. If generation is added, pass only authorized top-ranked turns with stable source IDs, keep instructions separate from transcript data, require structured claims and source IDs, and fall back to excerpts on failed validation.
-- **Guardrails and evaluation.** The server validates request shape and transcript format, bounds input and result sizes, and emits a no-match state for zero lexical evidence. A matched passage can still be irrelevant. Transcript text is rendered as text, and every citation points to the exact returned turn. Tests check grouping, verbatim grounding, unrelated queries and malformed input. A labeled benchmark should measure recall@k and no-answer accuracy before changing retrieval.
-- **Observability.** The health endpoint checks database connectivity. Structured request logs record route family, duration and status while keeping transcripts and questions out of logs. Production monitoring should add upload failures, retrieval empty rate, question latency percentiles and tracing.
-- **Engineering standards.** Same-origin frontend and API, parameterized SQL, small functions, typed HTTP errors and repeatable built-in tests. Node 24 simplifies setup at the cost of requiring a recent runtime. The demo omits authentication, transcript deletion, durable chat, automatic speaker identification and semantic search.
+Stillroom implements the assignment’s retrieval-based alternative to generative RAG. It uses extractive QA with lexical retrieval. Whisper handles speech recognition only.
 
-## Production on AWS
+I would keep lexical retrieval and extractive QA for the first release. My priorities are grounding answers in the selected meeting, keeping the system easy to maintain, and avoiding external API costs. The clickable timestamps make that choice visible in the demo. A reviewer can open each returned excerpt and verify who said it. I accept weaker recall on paraphrases and questions that require reasoning across several turns for this first release.
 
-Deploy the container to ECS Fargate behind an HTTPS Application Load Balancer. Store original uploads in encrypted S3 and move normalized turns and access metadata to RDS PostgreSQL. Add tenant-scoped authorization at every retrieval and ingestion boundary, upload and query quotas, retention and deletion policies, backups, and recovery tests. Use SQS plus ingestion workers if files grow beyond synchronous parsing. Keep API instances stateless so replicas can scale independently.
+| Decision | Rationale and trade-off |
+| --- | --- |
+| **Speaker-turn chunks** | Each chunk keeps its speaker, start timestamp, and stable turn ID. This makes attribution precise. Questions whose evidence spans turns and unusually long turns are harder to handle. |
+| **Lexical ranking** | Normalize and lightly stem terms, drop common question words, and give rare matching terms more weight within the meeting. Broad requests use phrase rules for categories such as decisions and commitments. This is deterministic and adequate for small meetings, with limited paraphrase recall. SQLite full-text search is a candidate when indexing is useful. |
+| **Extractive answers** | Return up to five exact passages, or six for an overview. A hosted or local generative LLM could synthesize evidence across turns. That would introduce latency, operating cost or model setup, and a need to validate grounding. This implementation selects no answer-generation LLM. |
+| **Embeddings and storage** | SQLite is the meeting store. No embedding model or vector database is selected. A hosted embedding API would simplify inference while introducing an external data boundary and cost. A local sentence encoder would keep data on the host at the cost of model setup and compute. Either could pair with PostgreSQL and pgvector for hybrid retrieval if an evaluation shows better recall. |
+| **Orchestration and context** | Direct Node functions handle parsing, retrieval, and formatting. A framework would add another dependency for a short, fixed pipeline. Each question uses only its selected transcript and is evaluated independently of chat history. The QA path has no model prompt. If generation is added, keep instructions separate from transcript excerpts, bound the context, require source IDs, and fall back to excerpts when citations cannot be validated. |
 
-Move speech inference to a background worker with its own CPU or GPU budget. Return a job ID immediately, track progress and retries, and use short-lived encrypted object storage for recordings. Evaluate transcription and speaker-attribution accuracy separately from retrieval.
+## Validation, privacy, and observability
 
-Start with PostgreSQL full-text search and benchmark hybrid lexical/vector ranking against it using a small annotated corpus. Introduce pgvector only if it improves recall or downstream answer quality. Ship structured logs and alerts to CloudWatch, use OpenTelemetry for traces, and automate tests, image scanning and deployments in CI.
+- **Validation and answer quality.** The API validates input shape, timestamps, and request sizes. A zero-match query gets an explicit no-match response. Partial lexical matches can still be irrelevant. Transcript text is rendered as text, and citations resolve to the quoted turns.
+- **Local data handling.** The server binds to loopback by default. SQLite uses parameterized statements. Whisper runs locally, with one job at a time and a four-minute inference timeout. Audio is written to temporary files and cleaned up after inference. The app has no user authentication, tenant isolation, or transcript deletion workflow.
+- **Service checks and logs.** `GET /api/health` tests database readiness. `GET /api/features` reports whether audio is configured. JSON request logs include a request ID, operation, status, duration, and source count for answers. Correlate the response’s `X-Request-Id` with the logs. Questions and transcript text are excluded.
+
+## Testing and engineering standards
+
+Run `npm test` from the repository root. The nine tests cover transcript parsing, retrieval ranking, no-match behavior, subtitle conversion, and the HTTP workflow through ingest, citation, export, and restart persistence. The suite also checks expected API errors and that logs exclude transcript and question text. Tests run without Whisper.
+
+Manual checks verified pasted transcripts and citation navigation in the browser and transcribed a real WAV through the API. Browser file selection and the Docker image build remain unverified. The local scope favors a small dependency surface, module separation, and repeatable checks. CI, load testing, and security testing for multi-user operation are deferred.
+
+## Proposed production deployment on AWS
+
+This is a deployment proposal for a shared service.
+
+1. **Serve the app.** Build and scan an image in CI, publish to Amazon ECR, and run stateless API tasks on ECS Fargate behind an HTTPS Application Load Balancer.
+2. **Separate storage and compute.** Store uploads in encrypted S3 with lifecycle policies. Move normalized turns and ownership metadata to RDS PostgreSQL. Queue audio jobs in SQS and have separate workers report progress, retry transient failures, and route exhausted jobs to a dead-letter queue. Scale the API and workers independently using traffic and queue depth.
+3. **Isolate tenants and monitor operations.** Add authenticated access, tenant checks on every read and write, quotas, and retention and deletion workflows. Use least-privilege IAM, configure backups and restore tests, and send logs and metrics to CloudWatch. Alert on latency, error rates, empty retrievals, and a growing transcription backlog.
+
+## Limitations and next steps
+
+With another day, I would compare the existing lexical ranker with hybrid retrieval that combines lexical search and semantic embeddings. I would label the expected speaker turns for questions across several transcripts, including paraphrases, questions that need evidence from multiple turns, and questions with no answer. I would compare how often each system retrieves the expected turns within the result limit, how relevant its citations are, how accurately it handles unanswerable questions, and what it costs in response latency.
+
+Other improvements worth evaluating include:
+- For audio, evaluate transcription errors separately from speaker attribution. Automatic speaker identification and live microphone capture are future improvements.
+- Add durable chat if users need to resume conversations after reloading.
 
 ## AI-assisted development
 
-Codex drafted the implementation, interface, and documentation. Verification included unit tests, an HTTP integration test, a browser pass for the transcript editor and citation navigation, and a real WAV transcription through the API. The browser file picker and Docker image build still need direct verification.
+An AI coding assistant generated parts of the implementation and tests and supported technical exploration, debugging, refactoring, and documentation. The workflow used synthetic meeting data and checked behavior with automated tests, a local browser preview, and a real-audio API check. A repeatable approach for future changes is to define an observable acceptance check, keep the patch focused, inspect the diff, and verify the result against code and tests. Use synthetic inputs for debugging and keep private recordings out of AI prompts.
 
-A repeatable workflow for future changes is to define an observable acceptance check, ask the coding assistant for a focused patch, inspect the diff, and run the smallest relevant test alongside the full suite. Use synthetic transcripts for development. Keep private recordings out of coding prompts and request logs, and verify any claimed behavior with a test or a reproducible manual check.
+## Screenshots
 
-## Engineering reflection
+**Meeting workspace with the demo transcript**
 
-The walkthrough starts with a question and ends at the speaker turn that supports the answer. That makes speaker-turn chunking and verbatim excerpts a fit for the first release. The trade-off is weaker recall for paraphrases and less help when a decision emerges across several turns.
+![Meeting library, suggested questions, and transcript panel](workspace.jpg)
 
-SQLite and one Node process make the demo easy to start and let the test suite exercise persistence after restart. That setup fits the local workflow. For a shared service, the first changes would be tenant-scoped authorization and durable background transcription jobs, so slow recordings can be retried without tying up an HTTP request.
+**A decision answer with its source turn highlighted**
 
-With more time, the first retrieval experiment would use labeled questions from different meeting styles, including paraphrases, revised decisions, and questions with no answer. Compare candidate approaches on citation recall and no-answer accuracy. Those results would inform whether to improve lexical matching, add semantic retrieval, or test synthesis.
-
-### Author review before submission
-
-- Which trade-off would you keep for the first release, and what did you observe that supports it?
-- What would you change first if you had another day, and how would you measure the improvement?
-- Which AI-assisted change did you personally review, revise, or reject, and what informed that decision?
+![Decision excerpts with clickable timestamps and the cited speaker turn highlighted](cited-answer.jpg)
