@@ -9,6 +9,16 @@ Stillroom is a local meeting intelligence app. Upload or paste a timestamped tra
 - Download a saved transcript as a reusable text file.
 - Optionally transcribe WAV recordings on the server with Whisper and correct the resulting text and speaker labels before saving.
 
+## Screenshots
+
+**Meeting workspace with the demo transcript**
+
+![Meeting library, suggested questions, and transcript panel](workspace.jpg)
+
+**A decision answer with its source turn highlighted**
+
+![Decision excerpts with clickable timestamps and the cited speaker turn highlighted](cited-answer.jpg)
+
 ## Tech stack
 
 | Layer | Technology |
@@ -22,9 +32,11 @@ Stillroom is a local meeting intelligence app. Upload or paste a timestamped tra
 
 ## Quick start
 
-From the repository root, run the following with Node.js 24 or newer. The app has zero npm dependencies.
+Use Node.js 24 or newer and a GitHub account with access to the private repository. The app has zero npm dependencies.
 
 ```sh
+git clone --branch feature/stillroom-meeting-intelligence https://github.com/premithach/stillroom.git
+cd stillroom
 npm start
 ```
 
@@ -107,9 +119,9 @@ I would keep lexical retrieval and extractive QA for the first release. My prior
 
 ## Testing and engineering standards
 
-Run `npm test` from the repository root. The nine tests cover transcript parsing, retrieval ranking, no-match behavior, subtitle conversion, and the HTTP workflow through ingest, citation, export, and restart persistence. The suite also checks expected API errors and that logs exclude transcript and question text. Tests run without Whisper.
+Run `npm test` from the repository root. All nine tests passed in the final verification run. They cover transcript parsing, retrieval ranking, no-match behavior, subtitle conversion, and the HTTP workflow through ingest, citation, export, and restart persistence. The suite also checks expected API errors and that logs exclude transcript and question text. Tests run without Whisper.
 
-Manual checks verified pasted transcripts and citation navigation in the browser and transcribed a real WAV through the API. Browser file selection and the Docker image build remain unverified. The local scope favors a small dependency surface, module separation, and repeatable checks. CI, load testing, and security testing for multi-user operation are deferred.
+Manual checks verified selecting `demo.txt` in Chrome’s file picker, importing it into the editor, and saving the nine-turn transcript. Earlier checks verified pasted transcripts and citation navigation in the browser and transcribed a real WAV through the API. Docker build and execution remain unverified. The local scope favors a small dependency surface, module separation, and repeatable checks. CI, load testing, and security testing for multi-user operation are deferred.
 
 ## Proposed production deployment on AWS
 
@@ -124,19 +136,10 @@ This is a deployment proposal for a shared service.
 With another day, I would compare the existing lexical ranker with hybrid retrieval that combines lexical search and semantic embeddings. I would label the expected speaker turns for questions across several transcripts, including paraphrases, questions that need evidence from multiple turns, and questions with no answer. I would compare how often each system retrieves the expected turns within the result limit, how relevant its citations are, how accurately it handles unanswerable questions, and what it costs in response latency.
 
 Other improvements worth evaluating include:
+
 - For audio, evaluate transcription errors separately from speaker attribution. Automatic speaker identification and live microphone capture are future improvements.
 - Add durable chat if users need to resume conversations after reloading.
 
 ## AI-assisted development
 
 An AI coding assistant generated parts of the implementation and tests and supported technical exploration, debugging, refactoring, and documentation. The workflow used synthetic meeting data and checked behavior with automated tests, a local browser preview, and a real-audio API check. A repeatable approach for future changes is to define an observable acceptance check, keep the patch focused, inspect the diff, and verify the result against code and tests. Use synthetic inputs for debugging and keep private recordings out of AI prompts.
-
-## Screenshots
-
-**Meeting workspace with the demo transcript**
-
-![Meeting library, suggested questions, and transcript panel](workspace.jpg)
-
-**A decision answer with its source turn highlighted**
-
-![Decision excerpts with clickable timestamps and the cited speaker turn highlighted](cited-answer.jpg)
