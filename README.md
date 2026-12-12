@@ -91,6 +91,20 @@ Start with PostgreSQL full-text search and benchmark hybrid lexical/vector ranki
 
 ## AI-assisted development
 
-Codex generated the initial implementation, interface and documentation draft. The development workflow used a synthetic sample and checked behavior against executable tests and a local browser preview. The engineering notes above describe implementation trade-offs. Add your own reasoning and review notes before submitting, especially where you would choose differently.
+Codex drafted the implementation, interface, and documentation. Verification included unit tests, an HTTP integration test, a browser pass for the transcript editor and citation navigation, and a real WAV transcription through the API. The browser file picker and Docker image build still need direct verification.
 
-With more time, test against transcripts from several meeting styles, distinguish proposals from confirmed decisions, and track changes to a commitment across adjacent turns. Use that benchmark to decide whether semantic retrieval and a citation-validated synthesis step earn their complexity.
+A repeatable workflow for future changes is to define an observable acceptance check, ask the coding assistant for a focused patch, inspect the diff, and run the smallest relevant test alongside the full suite. Use synthetic transcripts for development. Keep private recordings out of coding prompts and request logs, and verify any claimed behavior with a test or a reproducible manual check.
+
+## Engineering reflection
+
+The walkthrough starts with a question and ends at the speaker turn that supports the answer. That makes speaker-turn chunking and verbatim excerpts a fit for the first release. The trade-off is weaker recall for paraphrases and less help when a decision emerges across several turns.
+
+SQLite and one Node process make the demo easy to start and let the test suite exercise persistence after restart. That setup fits the local workflow. For a shared service, the first changes would be tenant-scoped authorization and durable background transcription jobs, so slow recordings can be retried without tying up an HTTP request.
+
+With more time, the first retrieval experiment would use labeled questions from different meeting styles, including paraphrases, revised decisions, and questions with no answer. Compare candidate approaches on citation recall and no-answer accuracy. Those results would inform whether to improve lexical matching, add semantic retrieval, or test synthesis.
+
+### Author review before submission
+
+- Which trade-off would you keep for the first release, and what did you observe that supports it?
+- What would you change first if you had another day, and how would you measure the improvement?
+- Which AI-assisted change did you personally review, revise, or reject, and what informed that decision?
